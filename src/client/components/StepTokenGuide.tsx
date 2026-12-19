@@ -16,6 +16,7 @@ import {
   verifyCloudflareToken,
   VerifyTokenData,
 } from '../lib/api';
+import { useLang } from '../lib/i18n';
 
 interface StepTokenGuideProps {
   token: string;
@@ -25,7 +26,7 @@ interface StepTokenGuideProps {
 }
 
 /**
- * 第一步（极简新手版）：点链接拿授权码 → 粘贴 → 下一步
+ * 第一步：点链接拿授权码 → 粘贴 → 下一步（支持中英文）
  */
 export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
   token,
@@ -33,6 +34,7 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
   onVerified,
   onQuickRecovered,
 }) => {
+  const { t } = useLang();
   const [showToken, setShowToken] = useState(false);
   const [showQuick, setShowQuick] = useState(false);
   const [quickHost, setQuickHost] = useState('');
@@ -55,7 +57,7 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
     setError(null);
     const cleaned = token.trim();
     if (!cleaned) {
-      setError('请先粘贴授权码');
+      setError(t('请先粘贴授权码', 'Please paste your API Token first'));
       return;
     }
 
@@ -65,7 +67,11 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
       onTokenChange(cleaned);
       onVerified(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '验证失败，请检查授权码');
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('验证失败，请检查授权码', 'Verification failed, check your token')
+      );
     } finally {
       setLoading(false);
     }
@@ -82,7 +88,9 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
       });
       onQuickRecovered(data);
     } catch (err) {
-      setQuickError(err instanceof Error ? err.message : '生成失败');
+      setQuickError(
+        err instanceof Error ? err.message : t('生成失败', 'Generation failed')
+      );
     } finally {
       setQuickLoading(false);
     }
@@ -92,10 +100,13 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
     <div className="space-y-5">
       <div className="rounded-2xl border border-white/[0.08] bg-[#0d121d] p-6 shadow-xl sm:p-7">
         <h1 className="text-lg font-bold text-white sm:text-xl">
-          第 1 步：获取 Cloudflare 授权码
+          {t('第 1 步：获取 Cloudflare 授权码', 'Step 1: Get Cloudflare API Token')}
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          节点完全搭在你自己的免费账号下，本站不保存任何授权码。
+          {t(
+            '节点完全搭在你自己的免费账号下，本站不保存任何授权码。',
+            'Deployed directly under your own free Cloudflare account — tokens are never stored.'
+          )}
         </p>
 
         {/* 简单直观的操作引导 */}
@@ -103,11 +114,21 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="space-y-1 text-xs leading-relaxed text-slate-300">
               <p className="text-sm font-semibold text-white">
-                点右侧按钮，按这 3 下就行：
+                {t('点右侧按钮，按这 3 下就行：', 'Click the button and follow 3 steps:')}
               </p>
-              <p>① 打开后滑到网页最底部点 <strong className="text-white">Continue to summary</strong></p>
-              <p>② 再点一次蓝色按钮 <strong className="text-white">Create Token</strong></p>
-              <p>③ 点 <strong className="text-white">Copy</strong> 复制，贴回下面输入框</p>
+              <p>
+                {t('① 打开后滑到网页最底部点 ', '① Scroll down and click ')}
+                <strong className="text-white">Continue to summary</strong>
+              </p>
+              <p>
+                {t('② 再点一次蓝色按钮 ', '② Then click ')}
+                <strong className="text-white">Create Token</strong>
+              </p>
+              <p>
+                {t('③ 点 ', '③ Click ')}
+                <strong className="text-white">Copy</strong>
+                {t(' 复制，贴回下面输入框', ' and paste it below')}
+              </p>
             </div>
             <a
               href={tokenUrl}
@@ -115,7 +136,7 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
               rel="noreferrer"
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 transition hover:bg-orange-400"
             >
-              打开 Cloudflare 获取
+              {t('打开 Cloudflare 获取', 'Open Cloudflare')}
               <ExternalLink className="h-4 w-4" />
             </a>
           </div>
@@ -129,11 +150,11 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
                 htmlFor="cf-api-token"
                 className="text-sm font-medium text-slate-200"
               >
-                粘贴授权码（API Token）
+                {t('粘贴授权码（API Token）', 'Paste API Token')}
               </label>
               <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                用完即弃不保存
+                {t('用完即弃不保存', 'Stateless · Never Stored')}
               </span>
             </div>
 
@@ -146,7 +167,10 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
                   onTokenChange(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="把刚才复制的 Token 粘贴到这里"
+                placeholder={t(
+                  '把刚才复制的 Token 粘贴到这里',
+                  'Paste your Cloudflare API Token here'
+                )}
                 autoComplete="off"
                 spellCheck={false}
                 className="w-full rounded-xl border border-white/10 bg-[#07090f] py-3.5 pl-4 pr-11 font-mono text-sm text-white placeholder-slate-500 transition focus:border-orange-500 focus:outline-none"
@@ -169,7 +193,10 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
             <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                你粘贴的是全局密码（Global API Key），请点击上方橙色按钮生成专用授权码。
+                {t(
+                  '你粘贴的是全局密码（Global API Key），请点击上方橙色按钮生成专用授权码。',
+                  'Global API Key is rejected for security. Please create a scoped API Token above.'
+                )}
               </span>
             </div>
           )}
@@ -189,11 +216,11 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                正在验证...
+                {t('正在验证...', 'Verifying...')}
               </>
             ) : (
               <>
-                下一步
+                {t('下一步', 'Next')}
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -201,17 +228,17 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
         </form>
       </div>
 
-      {/* 底部极简辅助小字（不抢新手注意力） */}
+      {/* 底部极简辅助小字 */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
         <span>
-          还没有 Cloudflare 账号？
+          {t('还没有 Cloudflare 账号？', 'No Cloudflare account yet?')}
           <a
             href="https://dash.cloudflare.com/sign-up"
             target="_blank"
             rel="noreferrer"
             className="ml-1 text-slate-300 underline hover:text-white"
           >
-            免费注册（无需绑卡）
+            {t('免费注册（无需绑卡）', 'Sign up free (No card needed)')}
           </a>
         </span>
         <button
@@ -219,31 +246,39 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
           onClick={() => setShowQuick(!showQuick)}
           className="text-slate-400 underline hover:text-white"
         >
-          {showQuick ? '收起快速导出' : '已经有节点，仅生成订阅 →'}
+          {showQuick
+            ? t('收起快速导出', 'Hide quick export')
+            : t('已经有节点，仅生成订阅 →', 'Already deployed? Generate links →')}
         </button>
       </div>
 
       {showQuick && (
         <form
           onSubmit={handleQuickSubmit}
-          className="rounded-2xl border border-white/[0.08] bg-[#0d121d] p-5 space-y-3"
+          className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#0d121d] p-5"
         >
           <p className="text-xs font-medium text-slate-300">
-            输入你已有的节点域名与 UUID，免授权直接生成订阅：
+            {t(
+              '输入你已有的节点域名与 UUID，免授权直接生成订阅：',
+              'Enter your existing domain and UUID to generate links without a token:'
+            )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <input
               type="text"
               value={quickHost}
               onChange={(e) => setQuickHost(e.target.value)}
-              placeholder="节点域名（如 node.xxx.ccwu.cc）"
+              placeholder={t(
+                '节点域名（如 node.xxx.ccwu.cc）',
+                'Domain (e.g. node.example.com)'
+              )}
               className="w-full rounded-xl border border-white/10 bg-[#07090f] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
             />
             <input
               type="text"
               value={quickUuid}
               onChange={(e) => setQuickUuid(e.target.value)}
-              placeholder="UUID（如 d342d11e-...）"
+              placeholder={t('UUID（如 d342d11e-...）', 'UUID (e.g. d342d11e-...)')}
               className="w-full rounded-xl border border-white/10 bg-[#07090f] px-3.5 py-2.5 font-mono text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
             />
           </div>
@@ -253,7 +288,9 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
             disabled={quickLoading}
             className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-400 disabled:opacity-60"
           >
-            {quickLoading ? '生成中...' : '生成订阅'}
+            {quickLoading
+              ? t('生成中...', 'Generating...')
+              : t('生成订阅', 'Generate')}
           </button>
         </form>
       )}

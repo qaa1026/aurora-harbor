@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, QrCode, X } from 'lucide-react';
+import { useLang } from '../lib/i18n';
 
 interface QrCodeModalProps {
   open: boolean;
@@ -20,6 +21,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({
   value,
   onClose,
 }) => {
+  const { t } = useLang();
   const [dataUrl, setDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
@@ -78,7 +80,7 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/5 hover:text-white"
-            aria-label="关闭"
+            aria-label={t('关闭', 'Close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -93,13 +95,16 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({
             />
           ) : (
             <div className="flex h-56 w-56 items-center justify-center text-xs text-slate-500">
-              正在本地生成二维码...
+              {t('正在本地生成二维码...', 'Generating QR code locally...')}
             </div>
           )}
         </div>
 
         <p className="mt-3 text-center text-[11px] text-slate-500">
-          二维码由浏览器本地离线渲染，链接不会经过任何第三方服务
+          {t(
+            '二维码由浏览器本地离线渲染，链接不会经过任何第三方服务',
+            'Rendered offline in your browser — never sent to third-party servers'
+          )}
         </p>
 
         <div className="mt-4 flex items-center gap-2">
@@ -117,12 +122,12 @@ export const QrCodeModal: React.FC<QrCodeModalProps> = ({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5" />
-                已复制
+                {t('已复制', 'Copied')}
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                复制
+                {t('复制', 'Copy')}
               </>
             )}
           </button>

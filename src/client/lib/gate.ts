@@ -62,11 +62,16 @@ export interface GateValidationResult {
  */
 export function validateGatePostUrl(
   rawInput: string,
-  config: Pick<GateConfig, 'handle' | 'allowedPostIds'>
+  config: Pick<GateConfig, 'handle' | 'allowedPostIds'>,
+  lang: 'zh' | 'en' = 'zh'
 ): GateValidationResult {
+  const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { valid: false, reason: '请粘贴原帖子的完整分享链接' };
+    return {
+      valid: false,
+      reason: t('请粘贴原帖子的完整分享链接', 'Please paste the post share URL'),
+    };
   }
 
   const normalizedUrl = /^https?:\/\//i.test(trimmed)
@@ -79,7 +84,10 @@ export function validateGatePostUrl(
   } catch {
     return {
       valid: false,
-      reason: '链接格式不正确，请从 X 帖子点击「分享 → 复制链接」后再粘贴',
+      reason: t(
+        '链接格式不正确，请从 X 帖子点击「分享 → 复制链接」后再粘贴',
+        'Invalid URL format. Please copy the link directly from the X post.'
+      ),
     };
   }
 
@@ -87,7 +95,10 @@ export function validateGatePostUrl(
   if (!ALLOWED_X_DOMAINS.has(hostname)) {
     return {
       valid: false,
-      reason: '请粘贴 x.com 或 twitter.com 的帖子链接',
+      reason: t(
+        '请粘贴 x.com 或 twitter.com 的帖子链接',
+        'Please paste a valid x.com or twitter.com post URL.'
+      ),
     };
   }
 
@@ -99,7 +110,10 @@ export function validateGatePostUrl(
   if (!match) {
     return {
       valid: false,
-      reason: '未识别到有效的帖子 ID，请复制包含 /status/数字 的完整帖子链接',
+      reason: t(
+        '未识别到有效的帖子 ID，请复制包含 /status/数字 的完整帖子链接',
+        'Post ID not found. Make sure the URL contains /status/<post_id>.'
+      ),
     };
   }
 
@@ -111,7 +125,10 @@ export function validateGatePostUrl(
   if (!isGenericPath && requiredHandle && pathHandle !== requiredHandle) {
     return {
       valid: false,
-      reason: `请粘贴作者 @${config.handle} 发布的对应帖子链接`,
+      reason: t(
+        `请粘贴作者 @${config.handle} 发布的对应帖子链接`,
+        `Please paste a post link from @${config.handle}.`
+      ),
     };
   }
 
@@ -121,7 +138,10 @@ export function validateGatePostUrl(
   ) {
     return {
       valid: false,
-      reason: '该链接不是指定的介绍原帖，请复制对应介绍帖子的链接再试',
+      reason: t(
+        '该链接不是指定的介绍原帖，请复制对应介绍帖子的链接再试',
+        'This post does not match the required announcement post ID.'
+      ),
     };
   }
 
@@ -129,7 +149,10 @@ export function validateGatePostUrl(
   if (config.allowedPostIds.length === 0 && isGenericPath && requiredHandle) {
     return {
       valid: false,
-      reason: `请直接从 @${config.handle} 的帖子页复制包含作者用户名的帖子链接`,
+      reason: t(
+        `请直接从 @${config.handle} 的帖子页复制包含作者用户名的帖子链接`,
+        `Please copy the post link containing @${config.handle} from the post page.`
+      ),
     };
   }
 

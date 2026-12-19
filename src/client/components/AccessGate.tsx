@@ -13,6 +13,7 @@ import {
   saveGateUnlocked,
   validateGatePostUrl,
 } from '../lib/gate';
+import { useLang } from '../lib/i18n';
 
 interface AccessGateProps {
   config: GateConfig;
@@ -20,34 +21,38 @@ interface AccessGateProps {
 }
 
 /**
- * 访问门口引导页：第 1 步点击关注作者，第 2 步粘贴指定 X 帖子链接校验通过后进入主界面
+ * 访问门口引导页：第 1 步点击关注作者，第 2 步粘贴 X 帖子链接校验通过后进入主界面
  */
 export const AccessGate: React.FC<AccessGateProps> = ({
   config,
   onUnlocked,
 }) => {
+  const { lang, t } = useLang();
   const [followClicked, setFollowClicked] = useState(false);
   const [postUrl, setPostUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const followUrl = `https://x.com/intent/follow?screen_name=${encodeURIComponent(config.handle)}`;
-  const primaryPostUrl =
-    config.allowedPostIds.length > 0
-      ? `https://x.com/${config.handle}/status/${config.allowedPostIds[0]}`
-      : `https://x.com/${config.handle}`;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
     if (!followClicked) {
-      setError(`请先点击第 1 步按钮前往关注 @${config.handle}，再进入工作台`);
+      setError(
+        t(
+          `请先点击第 1 步按钮前往关注 @${config.handle}，再进入工作台`,
+          `Please complete Step 1 to follow @${config.handle} first.`
+        )
+      );
       return;
     }
 
-    const check = validateGatePostUrl(postUrl, config);
+    const check = validateGatePostUrl(postUrl, config, lang);
     if (!check.valid) {
-      setError(check.reason || '帖子链接校验未通过');
+      setError(
+        check.reason || t('帖子链接校验未通过', 'Post URL validation failed.')
+      );
       return;
     }
 
@@ -63,10 +68,13 @@ export const AccessGate: React.FC<AccessGateProps> = ({
         </div>
         <div>
           <h1 className="text-lg font-bold text-white sm:text-xl">
-            欢迎来到 Aurora Harbor
+            {t('欢迎来到 Aurora Harbor', 'Welcome to Aurora Harbor')}
           </h1>
           <p className="text-xs text-slate-400">
-            本工具完全免费开放，完成以下两步即可进入使用
+            {t(
+              '本工具完全免费开放，完成以下两步即可进入使用',
+              'Free to use — complete these 2 quick steps to enter'
+            )}
           </p>
         </div>
       </div>
@@ -77,10 +85,16 @@ export const AccessGate: React.FC<AccessGateProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-white">
-                1. 关注作者 X 账号 @{config.handle}
+                {t(
+                  `1. 关注作者 X 账号 @${config.handle}`,
+                  `1. Follow @${config.handle} on X`
+                )}
               </p>
               <p className="mt-0.5 text-xs text-slate-400">
-                获取最新工具更新与可用线路动态
+                {t(
+                  '获取最新工具更新与可用线路动态',
+                  'Get the latest updates and useful tips'
+                )}
               </p>
             </div>
             <a
@@ -100,12 +114,12 @@ export const AccessGate: React.FC<AccessGateProps> = ({
               {followClicked ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  已点关注，继续下一步
+                  {t('已点关注，继续下一步', 'Followed, continue')}
                 </>
               ) : (
                 <>
                   <UserPlus className="h-3.5 w-3.5" />
-                  前往关注 @{config.handle}
+                  {t(`前往关注 @${config.handle}`, `Follow @${config.handle}`)}
                   <ExternalLink className="h-3 w-3" />
                 </>
               )}
@@ -115,19 +129,12 @@ export const AccessGate: React.FC<AccessGateProps> = ({
 
         {/* 第 2 步：粘贴对应原帖链接 */}
         <div className="rounded-xl border border-white/[0.07] bg-[#07090f] p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label className="text-sm font-semibold text-white">
-              2. 粘贴介绍本工具的 X 帖子链接
-            </label>
-            <a
-              href={primaryPostUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs text-sky-400 underline hover:text-sky-300"
-            >
-              找不到原帖？点此查看 →
-            </a>
-          </div>
+          <label className="mb-2 block text-sm font-semibold text-white">
+            {t(
+              '2. 粘贴介绍本工具的 X 帖子链接',
+              '2. Paste the X post link about this tool'
+            )}
+          </label>
 
           <div className="relative">
             <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
@@ -143,7 +150,10 @@ export const AccessGate: React.FC<AccessGateProps> = ({
             />
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            在 X 帖子右下角点击「分享 → 复制链接」，粘贴到上方输入框即可通过验证。
+            {t(
+              '在 X 帖子右下角点击「分享 → 复制链接」，粘贴到上方输入框即可通过验证。',
+              'Tap Share -> Copy link on the X post and paste it above to continue.'
+            )}
           </p>
         </div>
 
@@ -158,7 +168,7 @@ export const AccessGate: React.FC<AccessGateProps> = ({
           type="submit"
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 transition hover:bg-orange-400"
         >
-          验证并进入主界面
+          {t('验证并进入主界面', 'Verify & Enter')}
           <ArrowRight className="h-4 w-4" />
         </button>
       </form>

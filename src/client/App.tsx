@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Cloud, RotateCcw } from 'lucide-react';
+import { Check, Cloud, Languages, RotateCcw } from 'lucide-react';
 import { AccessGate } from './components/AccessGate';
 import { StepDeployConfig } from './components/StepDeployConfig';
 import { StepResultPanel } from './components/StepResultPanel';
 import { StepTokenGuide } from './components/StepTokenGuide';
 import { DeployResultData, VerifyTokenData } from './lib/api';
 import { isGateUnlocked, parseGateConfig } from './lib/gate';
+import { LangProvider, useLang } from './lib/i18n';
 
 type WizardStep = 1 | 2 | 3;
 
@@ -29,7 +30,8 @@ function loadSavedResult(): DeployResultData | null {
   return null;
 }
 
-export const App: React.FC = () => {
+const AppShell: React.FC = () => {
+  const { lang, toggleLang, t } = useLang();
   const [gatePassed, setGatePassed] = useState<boolean>(() =>
     isGateUnlocked(GATE_CONFIG)
   );
@@ -75,20 +77,32 @@ export const App: React.FC = () => {
               <Cloud className="h-4 w-4" />
             </div>
             <span className="text-sm font-bold text-white sm:text-base">
-              Cloudflare 节点一键搭建
+              {t('Aurora Harbor · 一键搭建', 'Aurora Harbor')}
             </span>
           </div>
 
-          {gatePassed && step === 3 && deployResult && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleResetAll}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              title={t('切换为英文', 'Switch to Chinese')}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重新搭建
+              <Languages className="h-3.5 w-3.5 text-orange-400" />
+              <span>{lang === 'zh' ? 'EN' : '中文'}</span>
             </button>
-          )}
+
+            {gatePassed && step === 3 && deployResult && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {t('重新搭建', 'Start Over')}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -103,9 +117,9 @@ export const App: React.FC = () => {
             {/* 极简 3 步导航 */}
             <nav className="mb-7 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.07] bg-[#0d121d] p-1.5">
               {[
-                { num: 1, title: '获取授权码' },
-                { num: 2, title: '一键部署' },
-                { num: 3, title: '扫码使用' },
+                { num: 1, title: t('获取授权码', 'Get Token') },
+                { num: 2, title: t('一键部署', 'Deploy') },
+                { num: 3, title: t('扫码使用', 'Connect') },
               ].map((item) => {
                 const active = step === item.num;
                 const passed = step > item.num;
@@ -179,6 +193,14 @@ export const App: React.FC = () => {
         )}
       </div>
     </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <LangProvider>
+      <AppShell />
+    </LangProvider>
   );
 };
 

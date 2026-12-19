@@ -22,6 +22,7 @@ import {
   testNodesConnectivityApi,
   toBase64Utf8,
 } from '../lib/api';
+import { useLang } from '../lib/i18n';
 import { QrCodeModal } from './QrCodeModal';
 
 interface StepResultPanelProps {
@@ -36,7 +37,8 @@ const CopyButton: React.FC<{
   text: string;
   label?: string;
   primary?: boolean;
-}> = ({ text, label = '复制', primary = false }) => {
+}> = ({ text, label, primary = false }) => {
+  const { t } = useLang();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -58,12 +60,12 @@ const CopyButton: React.FC<{
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5 text-emerald-300" />
-          已复制
+          {t('已复制', 'Copied')}
         </>
       ) : (
         <>
           <Copy className="h-3.5 w-3.5" />
-          {label}
+          {label || t('复制', 'Copy')}
         </>
       )}
     </button>
@@ -71,7 +73,7 @@ const CopyButton: React.FC<{
 };
 
 /**
- * 第三步（极简新手版）：扫码/导入客户端 + 绑域名 + 节点测速
+ * 第三步：扫码/导入客户端 + 可选绑域名 + 节点测速（支持中英文）
  */
 export const StepResultPanel: React.FC<StepResultPanelProps> = ({
   token,
@@ -79,6 +81,7 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
   initialResult,
   onResultChange,
 }) => {
+  const { t } = useLang();
   const [result, setResultState] = useState<DeployResultData>(initialResult);
   const setResult = (
     updater: DeployResultData | ((prev: DeployResultData) => DeployResultData)
@@ -115,38 +118,41 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
   );
   const [checkingDomain, setCheckingDomain] = useState(false);
 
-  const runDomainHealthCheck = useCallback(async (retryValidation = false) => {
-    const targetHost = result.domainBinding?.bound
-      ? result.domainBinding.hostname
-      : '';
-    if (!targetHost) return null;
-    setCheckingDomain(true);
-    try {
-      const report = await checkDomainHealthApi({
-        host: targetHost,
-        token: bindTokenInput || token || undefined,
-        accountId: result.accountId || undefined,
-        projectName: result.projectName || undefined,
-        pagesDevDomain: result.pagesDevDomain || undefined,
-        nodeUuid: result.credentials.uuid,
-        retryValidation,
-      });
-      setDomainHealth(report);
-      return report;
-    } catch {
-      return null;
-    } finally {
-      setCheckingDomain(false);
-    }
-  }, [
-    result.domainBinding,
-    result.accountId,
-    result.projectName,
-    result.pagesDevDomain,
-    result.credentials.uuid,
-    bindTokenInput,
-    token,
-  ]);
+  const runDomainHealthCheck = useCallback(
+    async (retryValidation = false) => {
+      const targetHost = result.domainBinding?.bound
+        ? result.domainBinding.hostname
+        : '';
+      if (!targetHost) return null;
+      setCheckingDomain(true);
+      try {
+        const report = await checkDomainHealthApi({
+          host: targetHost,
+          token: bindTokenInput || token || undefined,
+          accountId: result.accountId || undefined,
+          projectName: result.projectName || undefined,
+          pagesDevDomain: result.pagesDevDomain || undefined,
+          nodeUuid: result.credentials.uuid,
+          retryValidation,
+        });
+        setDomainHealth(report);
+        return report;
+      } catch {
+        return null;
+      } finally {
+        setCheckingDomain(false);
+      }
+    },
+    [
+      result.domainBinding,
+      result.accountId,
+      result.projectName,
+      result.pagesDevDomain,
+      result.credentials.uuid,
+      bindTokenInput,
+      token,
+    ]
+  );
 
   useEffect(() => {
     if (!result.domainBinding?.bound) return;
@@ -169,7 +175,6 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
       }
     }
 
-    // 首次进入若尚未诊断，或仍处于证书签发中，立即启动一次检查并按需轮询
     if (
       !domainHealth ||
       domainHealth.readyState === 'ssl_pending' ||
@@ -186,15 +191,15 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
 
   const clashDeepLink = `clash://install-config?url=${encodeURIComponent(
     result.subscriptions.statelessClashUrl
-  )}&name=${encodeURIComponent(result.projectName || 'CF节点')}`;
+  )}&name=${encodeURIComponent(result.projectName || 'AuroraHarbor')}`;
 
   const shadowrocketSubLink = `shadowrocket://add/sub://${toBase64Utf8(
     result.subscriptions.statelessBase64Url
-  )}?remark=${encodeURIComponent(result.projectName || 'CF节点')}`;
+  )}?remark=${encodeURIComponent(result.projectName || 'AuroraHarbor')}`;
 
   const v2rayNgDeepLink = `v2rayng://install-sub?url=${encodeURIComponent(
     result.subscriptions.statelessBase64Url
-  )}&name=${encodeURIComponent(result.projectName || 'CF节点')}`;
+  )}&name=${encodeURIComponent(result.projectName || 'AuroraHarbor')}`;
 
   const sortedNodes = useMemo(() => {
     if (Object.keys(testResults).length === 0) return result.nodes;
@@ -237,7 +242,11 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
       }
       setTestResults(map);
     } catch (err) {
-      setTestError(err instanceof Error ? err.message : '测速失败');
+      setTestError(
+        err instanceof Error
+          ? err.message
+          : t('测速失败', 'Connectivity test failed')
+      );
     } finally {
       setTestingNodes(false);
     }
@@ -248,7 +257,12 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
     setBindError(null);
     setBindNotice(null);
     if (!result.accountId || !result.projectName) {
-      setBindError('免授权模式无法修改线上域名，请点右上角「重新搭建」后验证授权码。');
+      setBindError(
+        t(
+          '免授权模式无法修改线上域名，请点右上角「重新搭建」后验证授权码。',
+          'Token is required to bind a domain. Click "Start Over" to verify your token.'
+        )
+      );
       return;
     }
 
@@ -260,17 +274,35 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
       .split(':')[0];
 
     if (!cleanZone || !cleanZone.includes('.')) {
-      setBindError('请输入有效的域名，例如 myname.ccwu.cc');
+      setBindError(
+        t(
+          '请输入有效的域名，例如 myname.ccwu.cc',
+          'Please enter a valid domain, e.g. myname.ccwu.cc'
+        )
+      );
       return;
     }
 
     if (!bindTokenInput.trim()) {
-      setBindError('请先在上方输入框粘贴含域名权限的 Cloudflare 授权码（API Token）。');
+      setBindError(
+        t(
+          '请先在上方输入框粘贴含域名权限的 Cloudflare 授权码（API Token）。',
+          'Please paste a Cloudflare API Token with DNS permissions above first.'
+        )
+      );
       return;
     }
 
-    // 常见免费二级域名平台（如 xxx.ccwu.cc / xxx.cc.cd / xxx.us.kg）即使已有 3 段也属于用户的根域，需自动拼出 node. 子域
-    const freeSecondLevelSuffixes = ['.ccwu.cc', '.cc.cd', '.us.kg', '.dpdns.org', '.de5.net', '.eu.org', '.qzz.io', '.xx.kg'];
+    const freeSecondLevelSuffixes = [
+      '.ccwu.cc',
+      '.cc.cd',
+      '.us.kg',
+      '.dpdns.org',
+      '.de5.net',
+      '.eu.org',
+      '.qzz.io',
+      '.xx.kg',
+    ];
     const isThreePartFreeRoot =
       cleanZone.split('.').length === 3 &&
       freeSecondLevelSuffixes.some((suffix) => cleanZone.endsWith(suffix));
@@ -299,7 +331,13 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
       } else if (resp.domainBinding.status === 'pending_ns') {
         const nowStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
         setBindNotice(
-          `[${nowStr}] ${resp.domainBinding.message || 'NS 暂未生效，请确认已在域名网站保存上述两条 NS 地址后等待 1~5 分钟再重试。'}`
+          `[${nowStr}] ${
+            resp.domainBinding.message ||
+            t(
+              'NS 暂未生效，请确认已在域名网站保存上述两条 NS 地址后等待 1~5 分钟再重试。',
+              'Nameservers are not active yet. Please wait 1–5 min after saving them and try again.'
+            )
+          }`
         );
       }
 
@@ -317,7 +355,9 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
         nodes: resp.nodes || prev.nodes,
       }));
     } catch (err) {
-      setBindError(err instanceof Error ? err.message : '绑定失败');
+      setBindError(
+        err instanceof Error ? err.message : t('绑定失败', 'Binding failed')
+      );
     } finally {
       setBindingLoading(false);
     }
@@ -333,9 +373,12 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">节点搭建成功</h2>
+              <h2 className="text-lg font-bold text-white">
+                {t('节点搭建成功', 'Deployment Ready')}
+              </h2>
               <p className="text-xs text-slate-400">
-                当前地址：<code className="text-emerald-300">{result.activeHost}</code>
+                {t('当前地址：', 'Host: ')}
+                <code className="text-emerald-300">{result.activeHost}</code>
               </p>
             </div>
           </div>
@@ -346,7 +389,7 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
             rel="noreferrer"
             className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08]"
           >
-            打开管理后台
+            {t('打开管理后台', 'Admin Panel')}
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
@@ -354,9 +397,15 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
         {/* 后台密码一行（UUID 已收进下方折叠区，保持首屏清爽） */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#07090f] px-4 py-2.5 text-xs text-slate-400">
           <span>
-            后台密码：<code className="font-mono text-orange-300">{result.credentials.adminPassword}</code>
+            {t('后台密码：', 'Admin Password: ')}
+            <code className="font-mono text-orange-300">
+              {result.credentials.adminPassword}
+            </code>
           </span>
-          <CopyButton text={result.credentials.adminPassword} label="复制密码" />
+          <CopyButton
+            text={result.credentials.adminPassword}
+            label={t('复制密码', 'Copy Password')}
+          />
         </div>
 
         {/* 若绑定的域名尚待证书生效或当前网络阻断明文 SNI，用极简一行提示 */}
@@ -364,7 +413,12 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
           (domainHealth?.readyState === 'ssl_pending' ||
             domainHealth?.readyState === 'checking') && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
-              <span>{domainHealth.headline}（可先等待或点击右侧重检）</span>
+              <span>
+                {t(
+                  `${domainHealth.headline}（可先等待或点击右侧重检）`,
+                  `${domainHealth.headline} (Wait briefly or re-check)`
+                )}
+              </span>
               <button
                 type="button"
                 disabled={checkingDomain}
@@ -374,14 +428,19 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                 <RefreshCw
                   className={`h-3 w-3 ${checkingDomain ? 'animate-spin' : ''}`}
                 />
-                {checkingDomain ? '检测中...' : '重检状态'}
+                {checkingDomain
+                  ? t('检测中...', 'Checking...')
+                  : t('重检状态', 'Re-check')}
               </button>
             </div>
           )}
 
         {result.domainBinding?.bound && domainHealth?.readyState === 'sni_blocked' && (
           <p className="mt-3 text-xs text-sky-300/90">
-            提示：当前网络拦截了该后缀明文域名，已默认开启 ECH 可直接导入客户端使用；浏览器打开「管理后台」前请先开启代理。
+            {t(
+              '提示：当前网络拦截了该后缀明文域名，已默认开启 ECH 可直接导入客户端使用；浏览器打开「管理后台」前请先开启代理。',
+              'Note: Plain SNI for this domain suffix is restricted locally. ECH is enabled for clients; turn on your proxy before opening the Admin Panel in a browser.'
+            )}
           </p>
         )}
 
@@ -392,33 +451,36 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
             onClick={() =>
               setQrState({
                 open: true,
-                title: '手机扫码导入订阅',
-                subtitle: '使用小火箭 / v2rayNG / Nekobox 扫一扫即可导入',
+                title: t('手机扫码导入订阅', 'Scan QR Code'),
+                subtitle: t(
+                  '使用小火箭 / v2rayNG / Nekobox 扫一扫即可导入',
+                  'Scan with Shadowrocket / v2rayNG / Nekobox'
+                ),
                 value: result.subscriptions.workerQuickUrl,
               })
             }
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-3 py-3 text-xs font-semibold text-white shadow-lg shadow-orange-500/20 transition hover:bg-orange-400"
           >
             <QrCode className="h-4 w-4" />
-            扫码导入手机
+            {t('扫码导入手机', 'Scan QR Code')}
           </button>
           <a
             href={clashDeepLink}
             className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-3 py-3 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1]"
           >
-            导入 Clash
+            {t('导入 Clash', 'Import Clash')}
           </a>
           <a
             href={shadowrocketSubLink}
             className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-3 py-3 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1]"
           >
-            导入小火箭
+            {t('导入小火箭', 'Shadowrocket')}
           </a>
           <a
             href={v2rayNgDeepLink}
             className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-3 py-3 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1]"
           >
-            导入 v2rayNG
+            {t('导入 v2rayNG', 'v2rayNG')}
           </a>
         </div>
 
@@ -426,13 +488,20 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
         <div className="mt-4 flex flex-col justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#07090f] p-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-slate-300">
-              通用订阅地址（支持所有客户端直接添加）
+              {t(
+                '通用订阅地址（支持所有客户端直接添加）',
+                'Universal Subscription URL (All Clients)'
+              )}
             </p>
             <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
               {result.subscriptions.workerQuickUrl}
             </p>
           </div>
-          <CopyButton text={result.subscriptions.workerQuickUrl} label="复制订阅" primary />
+          <CopyButton
+            text={result.subscriptions.workerQuickUrl}
+            label={t('复制订阅', 'Copy URL')}
+            primary
+          />
         </div>
 
         <button
@@ -440,7 +509,12 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
           onClick={() => setShowMoreSubs(!showMoreSubs)}
           className="mt-3 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200"
         >
-          {showMoreSubs ? '收起更多订阅与节点参数' : '需要 Clash / Sing-box / Base64 或 UUID 参数？'}
+          {showMoreSubs
+            ? t('收起更多订阅与节点参数', 'Hide extra formats & UUID')
+            : t(
+                '需要 Clash / Sing-box / Base64 或 UUID 参数？',
+                'Need Clash / Sing-box / Base64 or UUID?'
+              )}
           {showMoreSubs ? (
             <ChevronUp className="h-3.5 w-3.5" />
           ) : (
@@ -451,10 +525,22 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
         {showMoreSubs && (
           <div className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
             {[
-              { name: 'Base64 通用订阅', url: result.subscriptions.statelessBase64Url },
-              { name: 'Clash 配置文件', url: result.subscriptions.statelessClashUrl },
-              { name: 'Sing-box 配置文件', url: result.subscriptions.statelessSingboxUrl },
-              { name: '节点 UUID（用于恢复或手动配置）', url: result.credentials.uuid },
+              {
+                name: t('Base64 通用订阅', 'Base64 Subscription'),
+                url: result.subscriptions.statelessBase64Url,
+              },
+              {
+                name: t('Clash 配置文件', 'Clash YAML Config'),
+                url: result.subscriptions.statelessClashUrl,
+              },
+              {
+                name: t('Sing-box 配置文件', 'Sing-box JSON Config'),
+                url: result.subscriptions.statelessSingboxUrl,
+              },
+              {
+                name: t('节点 UUID（用于恢复或手动配置）', 'UUID (Recovery / Manual)'),
+                url: result.credentials.uuid,
+              },
             ].map((item) => (
               <div
                 key={item.name}
@@ -468,14 +554,17 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
         )}
       </div>
 
-      {/* 2. 绑定自己的域名（仅在未绑定或等待改 NS 时展示；已绑定生效后隐藏避免页面冗余） */}
+      {/* 2. 绑定自己的域名（仅在未绑定或等待改 NS 时展示） */}
       {!result.domainBinding?.bound && (
         <div className="rounded-2xl border border-white/[0.08] bg-[#0d121d] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-sky-400" />
               <h3 className="text-sm font-semibold text-white">
-                绑定自己的域名（让节点更稳、后台可直接打开）
+                {t(
+                  '绑定自己的域名（让节点更稳、后台可直接打开）',
+                  'Bind Custom Domain (More stable & direct Admin Panel access)'
+                )}
               </h3>
             </div>
             <a
@@ -484,14 +573,17 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
               rel="noreferrer"
               className="text-xs text-sky-400 underline hover:text-sky-300"
             >
-              免费领十年域名 →
+              {t('免费领十年域名 →', 'Get free domain →')}
             </a>
           </div>
 
           {result.domainBinding?.status === 'pending_ns' && (
             <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
               <p className="font-medium text-amber-200">
-                请去域名网站（如 my.dnshe.com → DNS服务器）改为以下两条地址，改完点右侧检测：
+                {t(
+                  '请去域名网站（如 my.dnshe.com → DNS服务器）改为以下两条地址，改完点右侧检测：',
+                  'Update your domain registrar Nameservers to the two addresses below, then click continue:'
+                )}
               </p>
               <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                 {(result.domainBinding.nameServers || []).map((ns) => (
@@ -516,13 +608,19 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                   rel="noreferrer"
                   className="text-sky-400 underline"
                 >
-                  点此获取含域名权限的授权码
+                  {t(
+                    '点此获取含域名权限的授权码',
+                    'Get API Token with DNS permissions'
+                  )}
                 </a>
                 <input
                   type="password"
                   value={bindTokenInput}
                   onChange={(e) => setBindTokenInput(e.target.value)}
-                  placeholder="在这里粘贴 Cloudflare API Token（授权码）"
+                  placeholder={t(
+                    '在这里粘贴 Cloudflare API Token（授权码）',
+                    'Paste your Cloudflare API Token here'
+                  )}
                   className="mt-2 w-full rounded-xl border border-white/10 bg-[#07090f] px-3.5 py-2 text-xs text-white focus:outline-none"
                 />
               </div>
@@ -532,7 +630,10 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                 type="text"
                 value={zoneRootInput}
                 onChange={(e) => setZoneRootInput(e.target.value)}
-                placeholder="输入你的域名，例如 myname.ccwu.cc"
+                placeholder={t(
+                  '输入你的域名，例如 myname.ccwu.cc',
+                  'Enter your domain, e.g. myname.ccwu.cc'
+                )}
                 className="flex-1 rounded-xl border border-white/10 bg-[#07090f] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
               />
               <button
@@ -543,15 +644,15 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                 {bindingLoading ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    检测绑定中...
+                    {t('检测绑定中...', 'Binding...')}
                   </>
                 ) : result.domainBinding?.status === 'pending_ns' ? (
                   <>
                     <RefreshCw className="h-3.5 w-3.5" />
-                    我已改好，继续绑定
+                    {t('我已改好，继续绑定', 'Verify NS & Bind')}
                   </>
                 ) : (
-                  '一键绑定域名'
+                  t('一键绑定域名', 'Bind Domain')
                 )}
               </button>
             </div>
@@ -573,14 +674,22 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
             onClick={() => setShowNodes(!showNodes)}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-white"
           >
-            <span>可用节点列表（{result.nodes.length} 条）</span>
+            <span>
+              {t(
+                `可用节点列表（${result.nodes.length} 条）`,
+                `Endpoints (${result.nodes.length})`
+              )}
+            </span>
             {Object.keys(testResults).length > 0 && (
               <span
                 className={`text-xs font-normal ${
                   echOnlyCount > 0 ? 'text-sky-400' : 'text-emerald-400'
                 }`}
               >
-                · {okCount} 条{echOnlyCount > 0 ? ' ECH ' : ''}可用
+                {t(
+                  `· ${okCount} 条${echOnlyCount > 0 ? ' ECH ' : ''}可用`,
+                  `· ${okCount}${echOnlyCount > 0 ? ' ECH' : ''} reachable`
+                )}
               </span>
             )}
             {showNodes ? (
@@ -600,18 +709,18 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
               {testingNodes ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  测速中...
+                  {t('测速中...', 'Testing...')}
                 </>
               ) : (
                 <>
                   <Activity className="h-3.5 w-3.5" />
-                  一键测速
+                  {t('一键测速', 'Speed Test')}
                 </>
               )}
             </button>
             <CopyButton
               text={sortedNodes.map((n) => n.uri).join('\n')}
-              label="复制全部"
+              label={t('复制全部', 'Copy All')}
             />
           </div>
         </div>
@@ -651,8 +760,11 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                       >
                         {probe.ok
                           ? probe.mode === 'ech'
-                            ? `ECH 通道 ${probe.latencyMs}ms 可用`
-                            : `${probe.latencyMs}ms 可用`
+                            ? t(
+                                `ECH 通道 ${probe.latencyMs}ms 可用`,
+                                `ECH ${probe.latencyMs}ms OK`
+                              )
+                            : t(`${probe.latencyMs}ms 可用`, `${probe.latencyMs}ms OK`)
                           : probe.detail}
                       </span>
                     )}
@@ -668,7 +780,7 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
                         })
                       }
                       className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-400 hover:text-white"
-                      title="扫码导入"
+                      title={t('扫码导入', 'QR Code')}
                     >
                       <QrCode className="h-3.5 w-3.5" />
                     </button>
@@ -683,16 +795,19 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
 
       {/* 极简底部安全提示 */}
       <p className="text-center text-xs text-slate-500">
-        全部操作已完成且本站未保存你的授权码。不用了可以随时去{' '}
+        {t(
+          '全部操作已完成且本站未保存你的授权码。不用了可以随时去 ',
+          'All set — your token was never stored. Feel free to revoke it in your '
+        )}
         <a
           href="https://dash.cloudflare.com/profile/api-tokens"
           target="_blank"
           rel="noreferrer"
           className="text-slate-300 underline hover:text-white"
         >
-          Cloudflare 后台删掉临时授权码
+          {t('Cloudflare 后台删掉临时授权码', 'Cloudflare Token Dashboard')}
         </a>
-        ，节点依然正常使用。
+        {t('，节点依然正常使用。', ' anytime; your deployment will keep running.')}
       </p>
 
       <QrCodeModal

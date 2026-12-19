@@ -17,6 +17,7 @@ import {
   recoverExistingPagesApi,
   VerifyTokenData,
 } from '../lib/api';
+import { useLang } from '../lib/i18n';
 
 interface StepDeployConfigProps {
   token: string;
@@ -26,7 +27,7 @@ interface StepDeployConfigProps {
 }
 
 /**
- * 第二步（极简新手版）：点一下就开始部署（可选绑域名）
+ * 第二步：点一下就开始部署（可选绑域名 + 等候新域名 SSL 生效，支持中英文）
  */
 export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
   token,
@@ -34,6 +35,7 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
   onBack,
   onDeployed,
 }) => {
+  const { t } = useLang();
   const [accountId, setAccountId] = useState(verifyData.accounts[0]?.id || '');
   const [zoneRoot, setZoneRoot] = useState('');
 
@@ -119,7 +121,16 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
     .split(':')[0];
 
   // 如果用户直接填了子域名（如 node.myname.ccwu.cc），自动识别；若填主域名（含常见 3 段免费二级域），自动加上 node. 前缀
-  const freeSecondLevelSuffixes = ['.ccwu.cc', '.cc.cd', '.us.kg', '.dpdns.org', '.de5.net', '.eu.org', '.qzz.io', '.xx.kg'];
+  const freeSecondLevelSuffixes = [
+    '.ccwu.cc',
+    '.cc.cd',
+    '.us.kg',
+    '.dpdns.org',
+    '.de5.net',
+    '.eu.org',
+    '.qzz.io',
+    '.xx.kg',
+  ];
   const isThreePartFreeRoot =
     Boolean(cleanZone) &&
     cleanZone.split('.').length === 3 &&
@@ -141,7 +152,11 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
       });
       onDeployed(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读取项目失败');
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('读取项目失败', 'Failed to read existing project')
+      );
     } finally {
       setRecoveringName(null);
     }
@@ -174,13 +189,17 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
         onDeployed(result);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '部署失败，请稍后重试');
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('部署失败，请稍后重试', 'Deployment failed, please try again later')
+      );
     } finally {
       setDeploying(false);
     }
   }
 
-  // 等待新域名 SSL 证书签发完成视图（停留在第 2 步直到就绪再进第 3 步）
+  // 等待新域名 SSL 证书签发完成视图
   if (pendingSslResult) {
     const health = pendingSslResult.domainBinding?.domainHealth;
     return (
@@ -188,7 +207,10 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
         <div className="flex items-center gap-2.5 text-emerald-400">
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span className="text-sm font-semibold">
-            底层节点与域名解析已配置完成（{pendingSslResult.activeHost}）
+            {t(
+              `底层节点与域名解析已配置完成（${pendingSslResult.activeHost}）`,
+              `Core service & DNS configured (${pendingSslResult.activeHost})`
+            )}
           </span>
         </div>
 
@@ -196,18 +218,30 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
           <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
             <Loader2 className="h-4 w-4 animate-spin" />
             <span>
-              {health?.headline || '新域名 SSL 证书正在签发激活中（约需 30~90 秒）'}
+              {t(
+                '新域名 SSL 证书正在签发激活中（约需 30~90 秒）',
+                'Provisioning SSL certificate for your new domain (~30–90s)'
+              )}
             </span>
           </div>
           <p className="mt-2 leading-relaxed text-amber-200/85">
-            Cloudflare 正在为你的新域名自动申请证书。在证书签发生效前如果直接扫码导入客户端或打开后台会连接报错，请稍等片刻——系统每 5 秒自动检测一次，生效后将自动为你进入下一步。
+            {t(
+              'Cloudflare 正在为你的新域名自动申请证书。在证书签发生效前如果直接扫码导入客户端或打开后台会连接报错，请稍等片刻——系统每 5 秒自动检测一次，生效后将自动为你进入下一步。',
+              'Cloudflare is issuing a certificate for your custom domain. Importing links before activation may cause connection errors. Auto-checking every 5 seconds...'
+            )}
           </p>
           <p className="mt-2 font-mono text-[11px] text-amber-300/90">
-            已等待 {waitSeconds} 秒 · 证书状态：{health?.cfStatus || 'initializing'}
+            {t(
+              `已等待 ${waitSeconds} 秒 · 证书状态：${health?.cfStatus || 'initializing'}`,
+              `Elapsed ${waitSeconds}s · SSL status: ${health?.cfStatus || 'initializing'}`
+            )}
           </p>
           {waitSeconds >= 90 && (
             <p className="mt-2 text-[11px] text-amber-200/80">
-              提示：若同一个域名在短时间内被反复解绑并重新添加，Cloudflare 官方证书排期可能会延长至 2~5 分钟；你可以继续等待自动检测，也可以先点右下角跳过等待。
+              {t(
+                '提示：若同一个域名在短时间内被反复解绑并重新添加，Cloudflare 官方证书排期可能会延长至 2~5 分钟；你可以继续等待自动检测，也可以先点右下角跳过等待。',
+                'Note: Re-adding the same domain repeatedly may put Cloudflare CA issuance in a 2–5 min queue. Keep waiting or skip ahead below.'
+              )}
             </p>
           )}
         </div>
@@ -222,7 +256,9 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             <RefreshCw
               className={`h-3.5 w-3.5 ${checkingSsl ? 'animate-spin' : ''}`}
             />
-            {checkingSsl ? '正在检测...' : '立即检测一次'}
+            {checkingSsl
+              ? t('正在检测...', 'Checking...')
+              : t('立即检测一次', 'Check Now')}
           </button>
 
           <button
@@ -230,7 +266,7 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             onClick={() => onDeployed(pendingSslResult)}
             className="text-xs text-slate-400 underline hover:text-slate-200"
           >
-            先跳过等待，直接进入结果页 →
+            {t('先跳过等待，直接进入结果页 →', 'Skip waiting & continue →')}
           </button>
         </div>
       </div>
@@ -239,12 +275,15 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
 
   return (
     <form onSubmit={handleDeploy} className="space-y-5">
-      {/* 已有部署快速进入（精简为单条提示） */}
+      {/* 已有部署快速进入 */}
       {verifyData.existingPagesProjects &&
         verifyData.existingPagesProjects.length > 0 && (
           <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.06] px-5 py-4">
             <p className="text-xs font-medium text-sky-200">
-              检测到你账号下已有节点项目，可以直接打开不用重新部署：
+              {t(
+                '检测到你账号下已有节点项目，可以直接打开不用重新部署：',
+                'Existing Pages projects found — click to load without redeploying:'
+              )}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {verifyData.existingPagesProjects.slice(0, 4).map((p) => (
@@ -269,21 +308,25 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
       <div className="rounded-2xl border border-white/[0.08] bg-[#0d121d] p-6 shadow-xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-white sm:text-xl">
-            第 2 步：准备就绪，一键部署
+            {t('第 2 步：准备就绪，一键部署', 'Step 2: Ready to Deploy')}
           </h2>
           <span className="text-xs text-emerald-400">
-            已连接：{verifyData.accounts[0]?.name}
+            {t('已连接：', 'Connected: ')}
+            {verifyData.accounts[0]?.name}
           </span>
         </div>
 
         <p className="mt-1.5 text-sm text-slate-400">
-          密码、UUID 和底层服务全部自动生成，你什么都不用填，直接点下方按钮即可搭建完成。
+          {t(
+            '密码、UUID 和底层服务全部自动生成，你什么都不用填，直接点下方按钮即可搭建完成。',
+            'Password, UUID, KV and runtime configuration are generated automatically. Just click deploy.'
+          )}
         </p>
 
         {verifyData.accounts.length > 1 && (
           <div className="mt-4">
             <label className="mb-1.5 block text-xs text-slate-300">
-              选择账号
+              {t('选择账号', 'Select Account')}
             </label>
             <select
               value={accountId}
@@ -303,7 +346,10 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
         <div className="mt-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label className="text-sm font-medium text-slate-200">
-              绑定自己的域名（可选，没有就留空）
+              {t(
+                '绑定自己的域名（可选，没有就留空）',
+                'Custom Domain (Optional, leave blank to use pages.dev)'
+              )}
             </label>
             <a
               href="https://my.dnshe.com/"
@@ -311,7 +357,7 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300"
             >
-              去免费领十年域名 (ccwu.cc)
+              {t('去免费领十年域名 (ccwu.cc)', 'Get a free domain (ccwu.cc)')}
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
@@ -322,24 +368,35 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             disabled={!verifyData.canManageZones}
             placeholder={
               verifyData.canManageZones
-                ? '例如：myname.ccwu.cc（留空将先用系统默认域名）'
-                : '当前授权码不含域名权限，部署后也可随时绑定'
+                ? t(
+                    '例如：myname.ccwu.cc（留空将先用系统默认域名）',
+                    'e.g. myname.ccwu.cc (leave blank for default domain)'
+                  )
+                : t(
+                    '当前授权码不含域名权限，部署后也可随时绑定',
+                    'Token lacks DNS permissions; you can bind a domain later'
+                  )
             }
             className="w-full rounded-xl border border-white/10 bg-[#07090f] px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-orange-500 focus:outline-none disabled:opacity-50"
           />
           <p className="mt-1.5 text-xs text-slate-500">
-            建议长期使用绑定自己的域名，不易被拦截；新手也可以先留空跑通后再绑。
+            {t(
+              '建议长期使用绑定自己的域名，不易被拦截；新手也可以先留空跑通后再绑。',
+              'Binding your own domain improves stability; beginners can skip and add one afterwards.'
+            )}
           </p>
         </div>
 
-        {/* 高级选项折叠（默认隐藏所有技术名词） */}
+        {/* 高级选项折叠 */}
         <div className="mt-4">
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
             className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200"
           >
-            {showAdvanced ? '收起高级设置' : '高级设置（自定义密码 / UUID）'}
+            {showAdvanced
+              ? t('收起高级设置', 'Hide Advanced Options')
+              : t('高级设置（自定义密码 / UUID）', 'Advanced Options (Password / UUID)')}
             {showAdvanced ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
@@ -351,37 +408,37 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             <div className="mt-3 grid gap-3 rounded-xl border border-white/[0.06] bg-[#07090f] p-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs text-slate-400">
-                  后台密码（留空自动生成）
+                  {t('后台密码（留空自动生成）', 'Admin Password (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="自定义密码"
+                  placeholder={t('自定义密码', 'Custom password')}
                   className="w-full rounded-lg border border-white/10 bg-[#0d121d] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-orange-500 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-400">
-                  自定义 UUID（留空自动生成）
+                  {t('自定义 UUID（留空自动生成）', 'Custom UUID (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={nodeUuid}
                   onChange={(e) => setNodeUuid(e.target.value)}
-                  placeholder="标准 UUIDv4"
+                  placeholder={t('标准 UUIDv4', 'Standard UUIDv4')}
                   className="w-full rounded-lg border border-white/10 bg-[#0d121d] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-orange-500 focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs text-slate-400">
-                  自定义 ProxyIP（一般留空即可）
+                  {t('自定义 ProxyIP（一般留空即可）', 'Custom ProxyIP (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={proxyIp}
                   onChange={(e) => setProxyIp(e.target.value)}
-                  placeholder="例如：1.2.3.4:443"
+                  placeholder={t('例如：1.2.3.4:443', 'e.g. 1.2.3.4:443')}
                   className="w-full rounded-lg border border-white/10 bg-[#0d121d] px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-orange-500 focus:outline-none"
                 />
               </div>
@@ -404,7 +461,7 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-sm font-medium text-slate-300 transition hover:bg-white/[0.08] disabled:opacity-50"
           >
             <ArrowLeft className="h-4 w-4" />
-            返回
+            {t('返回', 'Back')}
           </button>
           <button
             type="submit"
@@ -414,12 +471,12 @@ export const StepDeployConfig: React.FC<StepDeployConfigProps> = ({
             {deploying ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                正在部署（约需 5~10 秒）...
+                {t('正在部署（约需 5~10 秒）...', 'Deploying (~5–10s)...')}
               </>
             ) : (
               <>
                 <Rocket className="h-4 w-4" />
-                立即一键搭建
+                {t('立即一键搭建', 'Deploy Now')}
               </>
             )}
           </button>
