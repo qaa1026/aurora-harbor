@@ -68,6 +68,13 @@ PORT=8787 HOST=0.0.0.0 npm start
 - **构建命令**：`npm run build:pages`
 - **构建输出目录**：`dist/client`
 
+#### 可选：开启社交帖子引导门口（默认关闭）
+
+如需在网站入口增加「关注 + 输入原帖链接」引导门槛，可在 Cloudflare Pages 的 **环境变量（生产环境）** 中按需配置（修改后重新构建生效；未配置时默认直接进入主界面）：
+
+- `VITE_GATE_HANDLE`：作者 X 用户名（例如 `your_handle`）
+- `VITE_GATE_POST_ID`：允许通过的帖子数字 ID，多个用英文逗号分隔（可选；留空则校验任意属于该作者的 `/status/ID` 帖子链接）
+
 ### 方式三：部署到 Cloudflare Workers (Static Assets)
 
 ```bash
