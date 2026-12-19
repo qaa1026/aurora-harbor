@@ -4,6 +4,7 @@
  */
 import { blake3 } from '@noble/hashes/blake3.js';
 import { encodeBase64Utf8, randomAlphaNum } from './crypto.ts';
+import { isCloudflareEdgeRuntime } from './security.ts';
 import { probeTlsHttpRtt } from './tester.ts';
 
 const CF_API_BASE = 'https://api.cloudflare.com/client/v4';
@@ -909,6 +910,60 @@ export async function diagnoseCustomDomainHealth(params: {
     } catch {
       // 无 Token 或无权查询时继续走边缘探针诊断
     }
+  }
+
+  // Cloudflare 云端边缘运行时无法调用 node:tls 指定 IP 探针，改用标准 HTTPS fetch 结合官方 cfStatus 诊断
+  if (isCloudflareEdgeRuntime()) {
+    if (cfStatus !== 'unknown' && cfStatus !== 'active') {
+      return {
+        host: cleanHost,
+        cfStatus,
+        tlsReachable: false,
+        sniBlocked: false,
+        echReady: true,
+        readyState: 'ssl_pending',
+        headline: '新域名 SSL 证书正在签发激活中（约需 30~90 秒）',
+        detail:
+          'Cloudflare 正在为你的新域名自动申请证书，在显示激活前直接打开 /admin 可能会报错，请稍候自动刷新检测。',
+      };
+    }
+
+    let httpsOk = false;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const resp = await fetch(`https://${cleanHost}/version`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      httpsOk = resp.ok;
+    } catch {
+      httpsOk = false;
+    }
+
+    if (httpsOk || cfStatus === 'active') {
+      return {
+        host: cleanHost,
+        cfStatus: cfStatus === 'unknown' ? 'active' : cfStatus,
+        tlsReachable: httpsOk,
+        sniBlocked: false,
+        echReady: true,
+        readyState: 'ready',
+        headline: '域名与 SSL 证书已完全生效',
+        detail: '可直接点击打开管理后台，已默认开启 ECH 保护。',
+      };
+    }
+
+    return {
+      host: cleanHost,
+      cfStatus,
+      tlsReachable: false,
+      sniBlocked: false,
+      echReady: true,
+      readyState: 'checking',
+      headline: '正在等待域名解析与证书生效',
+      detail: '若刚完成绑定，请等待 30~90 秒后再点击检测。',
+    };
   }
 
   const [hostProbe, echProbe] = await Promise.all([

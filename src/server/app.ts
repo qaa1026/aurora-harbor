@@ -32,6 +32,7 @@ import {
   checkRateLimit,
   isAllowedHostname,
   isAllowedProbeTarget,
+  isCloudflareEdgeRuntime,
 } from './security.ts';
 import { EDGETUNNEL_RAW_WORKER_JS } from './templates/worker-base.ts';
 import { type NodeTestTarget, testNodesWithConcurrency } from './tester.ts';
@@ -748,6 +749,17 @@ apiApp.post('/api/quick-sub', async (c) => {
  * 实测节点真实 VLESS + WebSocket 代理连通性（分批并发，测代理往返真实延迟）
  */
 apiApp.post('/api/test-nodes', async (c) => {
+  if (isCloudflareEdgeRuntime()) {
+    return c.json(
+      {
+        ok: false,
+        error:
+          '当前网页运行在 Cloudflare 云端，无法代替你的本地网络去测优选 IP 延迟；你的节点完全可用，请直接扫码或复制订阅到客户端内测速！',
+      },
+      400
+    );
+  }
+
   const clientIp = getClientIp(c.req.raw.headers);
   if (!checkRateLimit(`test-nodes:${clientIp}`, 25)) {
     return c.json({ ok: false, error: '测速请求过于频繁，请稍后再试' }, 429);

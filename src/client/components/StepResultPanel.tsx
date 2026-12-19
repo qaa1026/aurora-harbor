@@ -616,7 +616,17 @@ export const StepResultPanel: React.FC<StepResultPanelProps> = ({
           </div>
         </div>
 
-        {testError && <p className="mt-2 text-xs text-rose-400">{testError}</p>}
+        {testError && (
+          <p
+            className={`mt-2.5 rounded-xl border px-3.5 py-2 text-xs ${
+              testError.includes('云端') || testError.includes('客户端内测速')
+                ? 'border-sky-500/25 bg-sky-500/10 text-sky-200'
+                : 'border-rose-500/25 bg-rose-500/10 text-rose-300'
+            }`}
+          >
+            {testError}
+          </p>
+        )}
 
         {showNodes && (
           <div className="mt-4 divide-y divide-white/[0.05] rounded-xl border border-white/[0.06] bg-[#07090f]">

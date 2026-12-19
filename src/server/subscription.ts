@@ -3,6 +3,7 @@
  * 全部采用经实测可用的纯正 Cloudflare 官方 Anycast IP + 全 TLS 加密端口（16 条，对齐 edgetunnel 原版）。
  */
 import { decodeBase64Url, encodeBase64Url, encodeBase64Utf8 } from './crypto.ts';
+import { isCloudflareEdgeRuntime } from './security.ts';
 
 export interface OptimalEndpoint {
   address: string;
@@ -176,6 +177,36 @@ export async function fetchNativePagesNodes(
   host: string,
   subToken: string
 ): Promise<NodeOutputItem[] | null> {
+  // 在 Cloudflare Pages / Workers 云端运行时可直接走标准 fetch 拉取，无本地 DNS 污染且不依赖 node:tls
+  if (isCloudflareEdgeRuntime()) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const resp = await fetch(
+        `https://${host}/sub?token=${encodeURIComponent(subToken)}&b64=1`,
+        {
+          headers: { 'User-Agent': 'v2rayN/6.0', Accept: '*/*' },
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timer);
+      if (resp.ok) {
+        const body = (await resp.text()).trim();
+        if (body) {
+          const decoded = body.startsWith('vless://') ? body : decodeBase64Url(body);
+          const parsed = decoded
+            .split(/\r?\n/)
+            .map((line, idx) => parseVlessLine(line, idx))
+            .filter((item): item is NodeOutputItem => item !== null);
+          if (parsed.length > 0) return parsed;
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
   const tlsSpec = 'node:tls';
   let tlsMod: typeof import('node:tls');
   try {

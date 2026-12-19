@@ -5,7 +5,12 @@
  * 2. 精准计测已建立隧道后的真实代理 HTTP RTT（对齐 Clash / v2rayN URL-Test 口径）
  */
 
-import { createSafeDnsLookup, isAllowedHostname, isAllowedProbeTarget } from './security.ts';
+import {
+  createSafeDnsLookup,
+  isAllowedHostname,
+  isAllowedProbeTarget,
+  isCloudflareEdgeRuntime,
+} from './security.ts';
 
 export interface NodeTestTarget {
   label: string;
@@ -165,6 +170,15 @@ export async function probeTlsHttpRtt(
   port: number,
   sniHost: string
 ): Promise<{ ok: boolean; latencyMs: number | null; errorCode?: string; errorMsg?: string }> {
+  if (isCloudflareEdgeRuntime()) {
+    return {
+      ok: false,
+      latencyMs: null,
+      errorCode: 'EEDGE_UNSUPPORTED',
+      errorMsg: '云端边缘环境不支持直连指定优选 IP 的原始 TLS 探测',
+    };
+  }
+
   if (!isAllowedProbeTarget(address, port) || !isAllowedHostname(sniHost)) {
     return {
       ok: false,
@@ -186,6 +200,7 @@ export async function probeTlsHttpRtt(
     let settled = false;
     let httpStartAt = 0;
 
+    let socket: import('node:net').Socket | null = null;
     const finish = (
       ok: boolean,
       latencyMs: number | null,
@@ -195,25 +210,32 @@ export async function probeTlsHttpRtt(
       if (settled) return;
       settled = true;
       try {
-        socket.destroy();
+        socket?.destroy();
       } catch {
         // ignore
       }
       resolve({ ok, latencyMs, errorCode, errorMsg });
     };
 
-    const socket = tlsMod.connect({
-      host: address,
-      port,
-      servername: sniHost,
-      rejectUnauthorized: false,
-      lookup: safeLookup as unknown as import('node:net').LookupFunction,
-      timeout: 4500,
-    });
-
     const timer = setTimeout(() => {
       finish(false, null, 'ETIMEDOUT', '连接超时');
     }, 5000);
+
+    try {
+      socket = tlsMod.connect({
+        host: address,
+        port,
+        servername: sniHost,
+        rejectUnauthorized: false,
+        lookup: safeLookup as unknown as import('node:net').LookupFunction,
+        timeout: 4500,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      const msg = err instanceof Error ? err.message : 'TLS 建连不被当前运行时支持';
+      finish(false, null, 'ERR_TLS_INIT', msg);
+      return;
+    }
 
     socket.on('secureConnect', () => {
       httpStartAt = Date.now();
@@ -332,6 +354,15 @@ export async function testSingleNode(
   uuid: string,
   path = '/'
 ): Promise<NodeTestResult> {
+  if (isCloudflareEdgeRuntime()) {
+    return {
+      ...target,
+      ok: false,
+      latencyMs: null,
+      detail: '当前网页运行在 Cloudflare 云端，请直接导入客户端后测速',
+    };
+  }
+
   if (!isAllowedProbeTarget(target.address, target.port) || !isAllowedHostname(host)) {
     return {
       ...target,
@@ -359,11 +390,12 @@ export async function testSingleNode(
     let settled = false;
     let proxyStartAt = 0;
 
+    let socket: import('node:net').Socket | null = null;
     const finish = (ok: boolean, detail: string) => {
       if (settled) return;
       settled = true;
       try {
-        socket.destroy();
+        socket?.destroy();
       } catch {
         // ignore
       }
@@ -377,28 +409,35 @@ export async function testSingleNode(
       });
     };
 
-    const socket = target.tls
-      ? tlsMod.connect({
-          host: target.address,
-          port: target.port,
-          servername: host,
-          rejectUnauthorized: false,
-          lookup: safeLookup as unknown as import('node:net').LookupFunction,
-          timeout: 5000,
-        })
-      : netMod.connect({
-          host: target.address,
-          port: target.port,
-          lookup: safeLookup as unknown as import('node:net').LookupFunction,
-          timeout: 5000,
-        });
-
     let recvBuffer = new Uint8Array(0);
     let wsHandshaked = false;
 
     const timer = setTimeout(() => {
       finish(false, '连接超时');
     }, 6000);
+
+    try {
+      socket = target.tls
+        ? tlsMod.connect({
+            host: target.address,
+            port: target.port,
+            servername: host,
+            rejectUnauthorized: false,
+            lookup: safeLookup as unknown as import('node:net').LookupFunction,
+            timeout: 5000,
+          })
+        : netMod.connect({
+            host: target.address,
+            port: target.port,
+            lookup: safeLookup as unknown as import('node:net').LookupFunction,
+            timeout: 5000,
+          });
+    } catch (err) {
+      clearTimeout(timer);
+      const msg = err instanceof Error ? err.message : '当前环境不支持原始 TLS 探测';
+      finish(false, `当前环境不支持网页测速（${msg}），请导入客户端使用`);
+      return;
+    }
 
     const onConnected = () => {
       const wsKey = btoa(

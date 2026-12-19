@@ -210,3 +210,15 @@ export function checkRateLimit(bucketKey: string, limitPerMinute: number): boole
   current.count += 1;
   return true;
 }
+
+/**
+ * 判断当前代码是否运行在 Cloudflare Workers / Pages 边缘沙盒运行时（无完整 Node.js raw socket 能力）
+ */
+export function isCloudflareEdgeRuntime(): boolean {
+  return (
+    typeof globalThis !== 'undefined' &&
+    ('WebSocketPair' in globalThis ||
+      (typeof navigator !== 'undefined' &&
+        navigator.userAgent === 'Cloudflare-Workers'))
+  );
+}
