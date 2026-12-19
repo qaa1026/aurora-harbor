@@ -109,23 +109,44 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
           )}
         </p>
 
-        {/* 简单直观的操作引导 */}
+        {/* 简单直观的两步拿码引导：先确认登录，再点按钮 100% 稳定直达预填表单 */}
         <div className="mt-5 rounded-xl border border-orange-500/30 bg-orange-500/[0.07] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-orange-500/20 pb-2.5 text-xs">
+            <span className="text-amber-200">
+              {t(
+                '① 请先确保当前浏览器已登录 Cloudflare（否则登录后会丢掉预填权限）',
+                '① Make sure you are signed in to Cloudflare first (otherwise parameters reset after login)'
+              )}
+            </span>
+            <a
+              href="https://dash.cloudflare.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-sky-400 underline hover:text-sky-300"
+            >
+              {t('去登录 / 检查登录状态', 'Open Dashboard to Sign In')}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="space-y-1 text-xs leading-relaxed text-slate-300">
               <p className="text-sm font-semibold text-white">
-                {t('点右侧按钮，按这 3 下就行：', 'Click the button and follow 3 steps:')}
+                {t(
+                  '② 已登录后点右侧按钮，按这 3 下就行：',
+                  '② Click the button and follow 3 steps:'
+                )}
               </p>
               <p>
-                {t('① 打开后滑到网页最底部点 ', '① Scroll down and click ')}
+                {t('• 打开后滑到网页最底部点 ', '• Scroll down and click ')}
                 <strong className="text-white">Continue to summary</strong>
               </p>
               <p>
-                {t('② 再点一次蓝色按钮 ', '② Then click ')}
+                {t('• 再点一次蓝色按钮 ', '• Then click ')}
                 <strong className="text-white">Create Token</strong>
               </p>
               <p>
-                {t('③ 点 ', '③ Click ')}
+                {t('• 点 ', '• Click ')}
                 <strong className="text-white">Copy</strong>
                 {t(' 复制，贴回下面输入框', ' and paste it below')}
               </p>
@@ -140,6 +161,13 @@ export const StepTokenGuide: React.FC<StepTokenGuideProps> = ({
               <ExternalLink className="h-4 w-4" />
             </a>
           </div>
+
+          <p className="mt-3 text-[11px] text-slate-400">
+            {t(
+              '提示：若打开后停在空白列表页（刚登录跳转常见），回到这里再点一次上方橙色按钮即可直接弹出勾选好权限的界面。',
+              'Tip: If you land on an empty tokens list after signing in, return here and click the orange button once more to open the pre-filled form.'
+            )}
+          </p>
         </div>
 
         {/* 粘贴授权码表单 */}

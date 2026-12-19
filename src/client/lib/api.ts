@@ -117,7 +117,7 @@ export function buildPrefilledTokenUrl(mode: 'minimal' | 'full'): string {
 
   const permissions = mode === 'full' ? fullPermissions : minimalPermissions;
   const tokenName =
-    mode === 'full' ? 'EdgeTunnel-Pages-Full' : 'EdgeTunnel-Pages-Quick';
+    mode === 'full' ? 'AuroraHarbor-Pages' : 'AuroraHarbor-Quick';
 
   const params = new URLSearchParams({
     permissionGroupKeys: JSON.stringify(permissions),
