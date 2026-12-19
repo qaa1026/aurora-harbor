@@ -44,7 +44,7 @@ if (resolvedClientDir) {
 const port = Number(process.env.PORT || 8787);
 const hostname = process.env.HOST?.trim() || undefined;
 const displayHost = hostname || '127.0.0.1';
-console.log(`[CF Edge Wizard] 服务已启动: http://${displayHost}:${port}`);
+console.log(`[Aurora Harbor] 服务已启动: http://${displayHost}:${port}`);
 
 serve({
   fetch: app.fetch,

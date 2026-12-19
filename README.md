@@ -1,23 +1,20 @@
-# cf-pages-wizard — Cloudflare Pages 节点一键可视化部署助手
+# Aurora Harbor（极光港湾）
 
-面向新手用户的**无状态、免注册、全自动** Cloudflare Pages 节点搭建工具。用户只需通过预填权限链接生成临时 Cloudflare API Token，即可在三步可视化界面中自动完成基于原版 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel) 的 Pages 节点部署、KV 创建绑定、可选域名托管与 CNAME 配置、ECH 默认开启，以及开箱即用的 16 条优选节点测速与多客户端订阅输出。
+一个简洁、**无状态、免登录**的 Cloudflare Pages 边缘应用可视化部署工作台。只需通过官方预填权限链接生成临时 API Token，即可通过三步可视化向导自动完成上游边缘应用（[cmliu/edgetunnel](https://github.com/cmliu/edgetunnel) 原版入口）的 Pages Direct Upload 部署、KV 存储绑定、自定义域名与 DNS 解析配置、默认开启 ECH 以及连通性诊断。
 
 ## 核心特性
 
-1. **原版 `edgetunnel` + Pages Direct Upload，一字节不改**
-   - 直接拉取并保留官方 `cmliu/edgetunnel` 原版 `_worker.js`，通过 Cloudflare Pages Direct Upload API（含 `@noble/hashes` BLAKE3 资产哈希校验）上传部署，原生支持 `/admin` 管理面板、优选订阅及内置路由。
+1. **轻量架构，按需加载**
+   - 控制台本身不内嵌上游大型脚本（构建产物 `_worker.js` 仅约 76 KB），在发起部署时按需从本地缓存或上游仓库拉取原版代码并通过 Cloudflare Pages Direct Upload API 上传。
 2. **用完即弃，零服务端存储**
-   - 无数据库、无账号系统，API Token 仅在单次请求内存中流转，绝不落盘；部署结果（不含 Token）缓存在用户浏览器 `localStorage` 方便刷新查看。
-3. **三步极简新手向导**
-   - **第 1 步（获取授权码）**：内置 Cloudflare 官方 `permissionGroupKeys` 预填链接，自动勾选 `Pages / KV / Zone / DNS` 权限；同时提供「已有节点免 Token 快速恢复订阅」入口。
-   - **第 2 步（一键部署）**：自动创建/复用 KV 命名空间并写入 `ADMIN`、`UUID`、`KEY` 等变量；若填写了自有域名，部署后会自动停留在当前页等待新域名 SSL 证书签发激活后再进入扫码页。
-   - **第 3 步（扫码使用）**：直接提供 `Clash` / `Shadowrocket` / `v2rayNG` 一键导入、手机二维码、通用订阅与 16 条优选节点列表。
+   - 无数据库、无账号系统，API Token 仅在单次请求内存中流转；部署结果（不含 Token）保存在浏览器本地 `localStorage`。
+3. **三步极简可视化向导**
+   - **第 1 步（获取授权码）**：内置 Cloudflare 官方 `permissionGroupKeys` 预填链接，自动勾选 `Pages / KV / Zone / DNS` 权限；支持「已有部署免授权恢复配置」。
+   - **第 2 步（一键部署）**：自动创建/复用 KV 命名空间并注入环境变量；填写自有域名后，会自动等待新域名 SSL 证书签发激活再跳转下一步。
+   - **第 3 步（配置与导入）**：提供桌面/移动端配置链接与二维码导出、实时状态诊断与网络连通性检测。
 4. **全自动域名与 ECH 同步**
-   - 支持 `.ccwu.cc`、`.cc.cd`、`.us.kg`、`.dpdns.org`、`.de5.net` 等常见免费二级域名自动拼接 `node.` 子域，自动创建 Zone 并引导改 NS，或自动添加/更新 CNAME。
-   - 部署或绑定新域名时自动同步更新 KV `config.json` 中的 `HOST` / `HOSTS`，并默认开启及保存 **ECH（Encrypted Client Hello）**（`https://dns.alidns.com/dns-query` + `cloudflare-ech.com`）。
-5. **智能域名诊断与分批测速**
-   - 自动检测新域名 SSL 证书签发状态及当前网络是否拦截明文 SNI；
-   - 网页内一键测速采用分批并发（并发数 4）并排除冷启动握手耗时，直接计测真实代理往返 RTT；当检测到目标域名后缀被明文 SNI 阻断时，自动切换探测 ECH 外层通道可用延迟。
+   - 自动匹配或新建 Cloudflare Zone、更新 CNAME 解析，兼容常见免费二级域名自动拼接 `node.` 子域；
+   - 部署或绑定新域名后自动同步更新 KV `config.json` 中的 `HOST` / `HOSTS` 与默认 ECH 参数。
 
 ## 快速开始
 
@@ -25,24 +22,24 @@
 
 ```bash
 # 1. 克隆仓库并安装依赖
-git clone https://github.com/GaryHuaHua/cf-pages-wizard.git
-cd cf-pages-wizard
+git clone https://github.com/GaryHuaHua/aurora-harbor.git
+cd aurora-harbor
 npm install
 
-# 2. 一键启动前后端开发服务（若首次运行缺少上游模板，会自动拉取 cmliu/edgetunnel/_worker.js）
+# 2. 一键启动前后端开发服务
 npm run dev
 ```
 
 启动后访问前端开发地址：`http://127.0.0.1:5173`（后端 API 运行在 `http://127.0.0.1:8787`）。
 
-### 网络无法直连 GitHub 时的模板准备
+### 网络无法直连 GitHub 时的离线缓存
 
-默认情况下 `npm run prepare:template`（`npm run dev` 或 `npm run build` 会自动触发）会从官方 GitHub 拉取 `_worker.js` 并缓存到 `src/server/templates/worker-base.ts`。如果网络无法直连 GitHub，可以手动下载官方 [`_worker.js`](https://raw.githubusercontent.com/cmliu/edgetunnel/main/_worker.js) 放到以下任意位置后再运行：
+构建产物本身**不内嵌**上游源码文件，部署实例时按需加载。Cloudflare 云端运行时会自动实时拉取；如果本地 Node.js 运行且无法直连 GitHub，可提前运行 `npm run prepare:template` 将官方 [`_worker.js`](https://raw.githubusercontent.com/cmliu/edgetunnel/main/_worker.js) 缓存到本地：
 
-- 项目根目录下的 `upstream/_worker.js`
-- 或通过环境变量指定路径：`UPSTREAM_WORKER_PATH=/path/to/_worker.js npm run prepare:template`
+- 默认缓存路径：`upstream/_worker.js`
+- 或通过环境变量指定路径：`UPSTREAM_WORKER_PATH=/path/to/_worker.js`
 
-如需强制拉取最新上游源码，运行：
+如需强制更新本地缓存，运行：
 
 ```bash
 npm run prepare:template:refresh
@@ -50,7 +47,7 @@ npm run prepare:template:refresh
 
 ## 生产构建与部署
 
-### 方式一：Node.js / VPS / 容器运行（推荐，完整支持网页内节点测速）
+### 方式一：Node.js / VPS / 容器运行（推荐，完整支持服务端连通性测速）
 
 ```bash
 npm run build
@@ -78,14 +75,14 @@ npm run build
 npx wrangler deploy
 ```
 
-> 说明：项目已配置 [wrangler.jsonc](wrangler.jsonc)（启用 `nodejs_compat`）与 [src/server/worker.ts](src/server/worker.ts)。部署到 Cloudflare Pages / Workers 时，一键部署、绑域、KV 同步 ECH 与订阅生成全部正常运行；仅网页内原始 TCP/TLS 测速在边缘沙盒环境下会降级提示由客户端直接测速（Node.js / VPS 部署模式支持完整网页内测速）。
+> 说明：项目已配置 [wrangler.jsonc](wrangler.jsonc) 与 [src/server/worker.ts](src/server/worker.ts)。在 Cloudflare Pages / Workers 边缘环境下运行本项目时，部署、绑域、KV 同步及配置导出均可正常使用；服务端原始 TCP/TLS 连通性测速仅在 Node.js / VPS 模式下可用。
 
 ## 项目结构
 
 ```text
 ├── scripts/
-│   ├── dev.mjs                 # 开发期并发启动前后端与自动模板检查
-│   └── prepare-template.mjs    # 拉取并封装原版 cmliu/edgetunnel/_worker.js
+│   ├── dev.mjs                 # 开发期并发启动前后端
+│   └── prepare-template.mjs    # 本地可选拉取并缓存上游 _worker.js
 ├── src/
 │   ├── client/                 # React 19 + Tailwind CSS v4 前端向导
 │   │   ├── components/         # 三步交互组件与离线二维码弹窗
@@ -93,11 +90,11 @@ npx wrangler deploy
 │   └── server/                 # Hono 全栈后端
 │       ├── app.ts              # 无状态 REST API 路由
 │       ├── cloudflare.ts       # Pages Direct Upload / KV / Zone / DNS 编排
-│       ├── subscription.ts     # 节点解析、16 条兜底 IP 与多客户端订阅生成
-│       ├── tester.ts           # VLESS + WS (+ TLS) / ECH 分批并发测速器
+│       ├── subscription.ts     # 端点列表与多格式配置生成
+│       ├── tester.ts           # 分批并发连通性探测
 │       ├── security.ts         # SSRF 防护、DNS 校验与基础限流模块
 │       ├── dev.ts              # Node.js 启动与静态资源托管入口
-│       └── worker.ts           # Cloudflare Workers 部署入口
+│       └── worker.ts           # Cloudflare Workers / Pages 边缘入口
 ├── LICENSE
 ├── package.json
 ├── vite.config.ts
@@ -106,6 +103,6 @@ npx wrangler deploy
 
 ## 安全机制与免责声明
 
-- **无状态与权限最小化**：本工具仅作为 Cloudflare 官方 API 的可视化自动化客户端辅助脚本使用，节点完全部署在用户自己的 Cloudflare 账号下；服务端不持久化任何 API Token，完成部署和域名绑定后用户可在 Cloudflare 后台随时删除临时 Token。
-- **公网部署防护**：后端已内置公网 IP/端口白名单与 DNS Rebinding 拦截（防止 SSRF 内网探测）、接口速率限制以及默认同源 CORS 收敛（如需为指定独立前端域名开启跨域，可配置环境变量 `ALLOWED_ORIGINS=https://example.com`）。
-- **开源协议**：本项目基于 [MIT License](LICENSE) 开源；底层节点脚本原样拉取自上游开源项目 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel)。
+- **无状态与权限最小化**：本工具仅作为 Cloudflare 官方 API 的可视化自动化客户端，所有资源均部署在用户自己的 Cloudflare 账号下；服务端不持久化任何 API Token，操作完成后可在 Cloudflare 后台随时删除临时 Token。
+- **公网部署防护**：后端内置公网 IP/端口白名单与 DNS Rebinding 拦截（防 SSRF）、接口速率限制以及默认同源 CORS 收敛（如需为指定独立前端域名开启跨域，可配置环境变量 `ALLOWED_ORIGINS=https://example.com`）。
+- **开源协议**：本项目基于 [MIT License](LICENSE) 开源；兼容加载上游开源项目 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel)。

@@ -14,6 +14,7 @@ import {
   generateNeutralProjectName,
   inspectCloudflareToken,
   inspectExistingPagesProject,
+  loadUpstreamWorkerSource,
   syncPagesEdgetunnelKvConfig,
 } from './cloudflare.ts';
 import { md5md5, randomAlphaNum } from './crypto.ts';
@@ -34,7 +35,6 @@ import {
   isAllowedProbeTarget,
   isCloudflareEdgeRuntime,
 } from './security.ts';
-import { EDGETUNNEL_RAW_WORKER_JS } from './templates/worker-base.ts';
 import { type NodeTestTarget, testNodesWithConcurrency } from './tester.ts';
 
 export const apiApp = new Hono();
@@ -103,7 +103,7 @@ apiApp.onError((err, c) => {
 apiApp.get('/api/health', (c) => {
   return c.json({
     ok: true,
-    service: 'cf-node-wizard',
+    service: 'aurora-harbor',
     mode: 'cloudflare-pages-direct-upload',
     stateless: true,
     timestamp: new Date().toISOString(),
@@ -288,12 +288,13 @@ apiApp.post('/api/deploy', async (c) => {
   const disguiseUrl = (body.disguiseUrl || '').trim() || undefined;
   const proxyIp = (body.proxyIp || '').trim() || undefined;
 
-  // 4. Direct Upload 部署原汁原味 cmliu/edgetunnel _worker.js 到 Pages
+  // 4. 按需加载并 Direct Upload 部署原版 cmliu/edgetunnel _worker.js 到 Pages
+  const rawWorkerJs = await loadUpstreamWorkerSource();
   const pagesRes = await deployPagesProject({
     token: rawToken,
     accountId: targetAccount.id,
     projectName,
-    rawWorkerJs: EDGETUNNEL_RAW_WORKER_JS,
+    rawWorkerJs,
     kvNamespaceId: kvInfo.id,
     adminPassword,
     nodeUuid,

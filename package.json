@@ -1,9 +1,9 @@
 {
-  "name": "cf-pages-wizard",
+  "name": "aurora-harbor",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "基于原版 cmliu/edgetunnel 的 Cloudflare Pages 节点一键可视化部署工具",
+  "description": "Aurora Harbor — 无状态 Cloudflare Pages 边缘应用可视化部署台",
   "scripts": {
     "prepare:template": "node scripts/prepare-template.mjs",
     "prepare:template:refresh": "node scripts/prepare-template.mjs --refresh",
@@ -11,7 +11,7 @@
     "dev:server": "tsx watch src/server/dev.ts",
     "dev:client": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "npm run prepare:template && vite build && tsc --noEmit && esbuild src/server/dev.ts --bundle --platform=node --format=esm --charset=utf8 --outfile=dist/server.mjs --packages=external",
+    "build": "vite build && tsc --noEmit && esbuild src/server/dev.ts --bundle --platform=node --format=esm --charset=utf8 --outfile=dist/server.mjs --packages=external",
     "build:pages": "npm run build && esbuild src/server/worker.ts --bundle --minify --platform=browser --format=esm --charset=utf8 --outfile=dist/client/_worker.js --target=es2022",
     "start": "node dist/server.mjs"
   },

@@ -8,6 +8,68 @@ import { isCloudflareEdgeRuntime } from './security.ts';
 import { probeTlsHttpRtt } from './tester.ts';
 
 const CF_API_BASE = 'https://api.cloudflare.com/client/v4';
+const UPSTREAM_WORKER_URL =
+  'https://raw.githubusercontent.com/cmliu/edgetunnel/main/_worker.js';
+
+let cachedUpstreamWorkerJs: string | null = null;
+
+/**
+ * 动态加载原版 cmliu/edgetunnel _worker.js（不将其内嵌打包进工具站自身产物）：
+ * 1. 优先复用当前进程/边缘实例的内存缓存
+ * 2. Node.js 环境下优先读取 UPSTREAM_WORKER_PATH 或本地 upstream/_worker.js
+ * 3. Cloudflare 云端或本地无缓存时实时从 GitHub 官方仓库拉取并写入内存缓存
+ */
+export async function loadUpstreamWorkerSource(): Promise<string> {
+  if (cachedUpstreamWorkerJs) {
+    return cachedUpstreamWorkerJs;
+  }
+
+  if (!isCloudflareEdgeRuntime()) {
+    try {
+      const fsSpec = 'node:fs';
+      const pathSpec = 'node:path';
+      const [fsMod, pathMod] = (await Promise.all([
+        import(/* @vite-ignore */ fsSpec),
+        import(/* @vite-ignore */ pathSpec),
+      ])) as [typeof import('node:fs'), typeof import('node:path')];
+
+      const envPath =
+        typeof process !== 'undefined' ? process.env.UPSTREAM_WORKER_PATH?.trim() : '';
+      const defaultPath = pathMod.resolve(process.cwd(), 'upstream', '_worker.js');
+      for (const candidate of [envPath, defaultPath].filter(Boolean)) {
+        if (candidate && fsMod.existsSync(candidate)) {
+          cachedUpstreamWorkerJs = fsMod.readFileSync(candidate, 'utf8');
+          return cachedUpstreamWorkerJs;
+        }
+      }
+    } catch {
+      // 忽略本地文件读取异常，继续走远程拉取兜底
+    }
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(UPSTREAM_WORKER_URL, { signal: controller.signal });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const text = await resp.text();
+    if (!text || text.length < 10000) {
+      throw new Error('拉取到的上游源码内容异常');
+    }
+    cachedUpstreamWorkerJs = text;
+    return text;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new CloudflareApiError(
+      `拉取官方节点核心源码失败（${msg}）。若本地运行且无法直连 GitHub，请先运行 npm run prepare:template 或手动将 _worker.js 放到 upstream/_worker.js`,
+      502
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface CfApiErrorDetail {
   code?: number;
