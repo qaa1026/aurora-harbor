@@ -22,22 +22,27 @@ const ALLOWED_X_DOMAINS = new Set([
   'vxtwitter.com',
 ]);
 
+/** 默认启用的引导 X 账号（可通过环境变量 VITE_GATE_HANDLE 覆盖，或设为 off 关闭） */
+export const DEFAULT_GATE_HANDLE = 'GaryLee1314';
+
 /**
- * 解析环境变量构造门禁配置（默认关闭，仅在配置了 VITE_GATE_HANDLE 时开启）
+ * 解析环境变量构造门禁配置（默认启用 DEFAULT_GATE_HANDLE；设为 off / false / none 可关闭）
  */
 export function parseGateConfig(
   rawHandle?: string,
   rawPostIds?: string
 ): GateConfig {
-  const handle = (rawHandle || '').trim().replace(/^@+/, '');
+  const cleanedRaw = (rawHandle || '').trim();
+  const lowerRaw = cleanedRaw.toLowerCase();
+  if (lowerRaw === 'off' || lowerRaw === 'false' || lowerRaw === 'none') {
+    return { enabled: false, handle: '', allowedPostIds: [], versionKey: '' };
+  }
+
+  const handle = (cleanedRaw || DEFAULT_GATE_HANDLE).replace(/^@+/, '');
   const allowedPostIds = (rawPostIds || '')
     .split(/[,，\s]+/)
     .map((id) => id.trim())
     .filter((id) => /^\d{10,25}$/.test(id));
-
-  if (!handle) {
-    return { enabled: false, handle: '', allowedPostIds: [], versionKey: '' };
-  }
 
   const versionKey = `${handle.toLowerCase()}:${allowedPostIds.join(',')}`;
   return {
