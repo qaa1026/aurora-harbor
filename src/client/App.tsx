@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Cloud, Languages, RotateCcw } from 'lucide-react';
-import { AccessGate } from './components/AccessGate';
+// import { AccessGate } from './components/AccessGate';
 import { StepDeployConfig } from './components/StepDeployConfig';
 import { StepResultPanel } from './components/StepResultPanel';
 import { StepTokenGuide } from './components/StepTokenGuide';
 import { DeployResultData, VerifyTokenData } from './lib/api';
-import { isGateUnlocked, parseGateConfig } from './lib/gate';
+// import { isGateUnlocked, parseGateConfig } from './lib/gate';
 import { LangProvider, useLang } from './lib/i18n';
 
 type WizardStep = 1 | 2 | 3;
 
 const STORAGE_KEY = 'cf_edge_wizard_last_result_v1';
-const GATE_CONFIG = parseGateConfig(
-  import.meta.env.VITE_GATE_HANDLE,
-  import.meta.env.VITE_GATE_POST_ID
-);
+// const GATE_CONFIG = parseGateConfig(
+//   import.meta.env.VITE_GATE_HANDLE,
+//   import.meta.env.VITE_GATE_POST_ID
+// );
 
 function loadSavedResult(): DeployResultData | null {
   try {
@@ -32,8 +32,6 @@ function loadSavedResult(): DeployResultData | null {
 
 const AppShell: React.FC = () => {
   const { lang, toggleLang, t } = useLang();
-  // 这里修改：直接固定为 true，跳过门禁
-  const gatePassed = true;
   const [savedResult] = useState<DeployResultData | null>(() => loadSavedResult());
   const [step, setStep] = useState<WizardStep>(() => (savedResult ? 3 : 1));
   const [token, setToken] = useState('');
@@ -91,7 +89,7 @@ const AppShell: React.FC = () => {
               <span>{lang === 'zh' ? 'EN' : '中文'}</span>
             </button>
 
-            {gatePassed && step === 3 && deployResult && (
+            {step === 3 && deployResult && (
               <button
                 type="button"
                 onClick={handleResetAll}
@@ -106,90 +104,83 @@ const AppShell: React.FC = () => {
       </header>
 
       <div className="relative mx-auto max-w-3xl px-4 py-7 sm:px-6 sm:py-10">
-        {!gatePassed ? (
-          <AccessGate
-            config={GATE_CONFIG}
-            onUnlocked={() => setGatePassed(true)}
-          />
-        ) : (
-          <>
-            {/* 极简 3 步导航 */}
-            <nav className="mb-7 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.07] bg-[#0d121d] p-1.5">
-              {[
-                { num: 1, title: t('获取授权码', 'Get Token') },
-                { num: 2, title: t('一键部署', 'Deploy') },
-                { num: 3, title: t('扫码使用', 'Connect') },
-              ].map((item) => {
-                const active = step === item.num;
-                const passed = step > item.num;
-                return (
-                  <div
-                    key={item.num}
-                    className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition sm:text-sm ${
+        <>
+          {/* 极简 3 步导航 */}
+          <nav className="mb-7 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.07] bg-[#0d121d] p-1.5">
+            {[
+              { num: 1, title: t('获取授权码', 'Get Token') },
+              { num: 2, title: t('一键部署', 'Deploy') },
+              { num: 3, title: t('扫码使用', 'Connect') },
+            ].map((item) => {
+              const active = step === item.num;
+              const passed = step > item.num;
+              return (
+                <div
+                  key={item.num}
+                  className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition sm:text-sm ${
+                    active
+                      ? 'bg-orange-500 text-white'
+                      : passed
+                        ? 'bg-emerald-500/10 text-emerald-300'
+                        : 'text-slate-500'
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
                       active
-                        ? 'bg-orange-500 text-white'
+                        ? 'bg-white/20 text-white'
                         : passed
-                          ? 'bg-emerald-500/10 text-emerald-300'
-                          : 'text-slate-500'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-white/[0.06] text-slate-400'
                     }`}
                   >
-                    <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : passed
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-white/[0.06] text-slate-400'
-                      }`}
-                    >
-                      {passed ? <Check className="h-3 w-3" /> : item.num}
-                    </span>
-                    <span>{item.title}</span>
-                  </div>
-                );
-              })}
-            </nav>
+                    {passed ? <Check className="h-3 w-3" /> : item.num}
+                  </span>
+                  <span>{item.title}</span>
+                </div>
+              );
+            })}
+          </nav>
 
-            <main>
-              {step === 1 && (
-                <StepTokenGuide
-                  token={token}
-                  onTokenChange={setToken}
-                  onVerified={(data) => {
-                    setVerifyData(data);
-                    setStep(2);
-                  }}
-                  onQuickRecovered={(res) => {
-                    setDeployResult(res);
-                    setStep(3);
-                  }}
-                />
-              )}
+          <main>
+            {step === 1 && (
+              <StepTokenGuide
+                token={token}
+                onTokenChange={setToken}
+                onVerified={(data) => {
+                  setVerifyData(data);
+                  setStep(2);
+                }}
+                onQuickRecovered={(res) => {
+                  setDeployResult(res);
+                  setStep(3);
+                }}
+              />
+            )}
 
-              {step === 2 && verifyData && (
-                <StepDeployConfig
-                  token={token}
-                  verifyData={verifyData}
-                  onBack={() => setStep(1)}
-                  onDeployed={(res) => {
-                    setDeployResult(res);
-                    setStep(3);
-                  }}
-                />
-              )}
+            {step === 2 && verifyData && (
+              <StepDeployConfig
+                token={token}
+                verifyData={verifyData}
+                onBack={() => setStep(1)}
+                onDeployed={(res) => {
+                  setDeployResult(res);
+                  setStep(3);
+                }}
+              />
+            )}
 
-              {step === 3 && deployResult && (
-                <StepResultPanel
-                  token={token}
-                  canManageZones={Boolean(verifyData?.canManageZones)}
-                  initialResult={deployResult}
-                  onResultChange={setDeployResult}
-                  onResetAll={handleResetAll}
-                />
-              )}
-            </main>
-          </>
-        )}
+            {step === 3 && deployResult && (
+              <StepResultPanel
+                token={token}
+                canManageZones={Boolean(verifyData?.canManageZones)}
+                initialResult={deployResult}
+                onResultChange={setDeployResult}
+                onResetAll={handleResetAll}
+              />
+            )}
+          </main>
+        </>
       </div>
     </div>
   );
