@@ -132,4 +132,38 @@ const AppShell: React.FC = () => {
               token={token}
               onChange={setToken}
               onNext={(data) => {
-   
+                setVerifyData(data);
+                setStep(2);
+              }}
+            />
+          )}
+          {step === 2 && verifyData && (
+            <StepDeployConfig
+              verifyData={verifyData}
+              token={token}
+              onDeployed={(res) => {
+                setDeployResult(res);
+                setStep(3);
+              }}
+              onBack={() => setStep(1)}
+            />
+          )}
+          {step === 3 && deployResult && (
+            <StepResultPanel
+              result={deployResult}
+              onBack={() => setStep(2)}
+            />
+          )}
+        </>
+      </div>
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <LangProvider>
+      <AppShell />
+    </LangProvider>
+  );
+}
